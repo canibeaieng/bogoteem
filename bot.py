@@ -2,7 +2,6 @@ import json
 import logging
 import os
 from datetime import time
-import httpx
 import pytz
 from dotenv import load_dotenv
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -17,18 +16,9 @@ from telegram.ext import (
 )
 from telegram.request import HTTPXRequest
 
-
-class DirectHTTPXRequest(HTTPXRequest):
-    """HTTPXRequest без системного прокси."""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._client = httpx.AsyncClient(
-            timeout=None,
-            trust_env=False,
-        )
-
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
+PROXY_URL = os.getenv("PROXY_URL")
 SCHEDULES_FILE = "schedules.json"
 TZ = pytz.timezone("Europe/Moscow")
 WAITING_TIME = 1
@@ -210,13 +200,15 @@ async def post_init(app: Application) -> None:
 def main() -> None:
     if not TOKEN:
         raise ValueError("BOT_TOKEN не найден в файле .env!")
-    request = HTTPXRequest(
-        proxy="http://127.0.0.1:10809",
-        connect_timeout=60.0,
-        read_timeout=60.0,
-        write_timeout=60.0,
-        pool_timeout=60.0,
-    )
+    request_kwargs = {
+        "connect_timeout": 60.0,
+        "read_timeout": 60.0,
+        "write_timeout": 60.0,
+        "pool_timeout": 60.0,
+    }
+    if PROXY_URL:
+        request_kwargs["proxy"] = PROXY_URL
+    request = HTTPXRequest(**request_kwargs)
     app = (
         Application.builder()
         .token(TOKEN)
